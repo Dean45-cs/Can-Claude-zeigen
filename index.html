@@ -175,18 +175,18 @@ const FLOORS={fichte:'Fichte hell',eiche:'Eiche hell',eicheNat:'Eiche natur',nus
 let uidN=1;const newId=()=>'i'+Date.now().toString(36)+(uidN++);
 function mk(type,x,z,rot=0,o={}){const c=CAT[type];return{id:newId(),type,name:c.name,x,z,y:c.y||0,rot,w:c.w,d:c.d,h:c.h,color:c.color,...o}}
 const sofaPair=(D,L=1.5,dp=0.9)=>[mk('sofa',dp/2,D-dp-L/2,PI/2,{name:'Sofa-Teil lang',w:L,d:dp,h:0.75,color:'#8a8986',arms:'right',corner:'none'}),mk('sofa',L/2,D-dp/2,PI,{name:'Sofa-Teil Ecke',w:L,d:dp,h:0.75,color:'#8a8986',arms:'left',corner:'right'})];
-function defaults(){const W=3.0,D=6.0;return{
+function defaults(){const W=3.0,D=4.0;return{
  room:{w:W,d:D,h:2.5,slopes:{back:{on:true,knee:1.5,run:2.7},front:{on:false,knee:1.5,run:1.0},left:{on:false,knee:1.5,run:1.0},right:{on:false,knee:1.5,run:1.0}},
   skylights:[{side:'back',pos:W/2,w:1.2,h:1.4,t:0.53}],
   windows:[{wall:'back',pos:W/2-0.75,w:1.0,h:0.7,sill:0.35},{wall:'back',pos:W/2+0.75,w:1.0,h:0.7,sill:0.35}],
   door:{wall:'front',pos:W-0.51,w:0.86,h:2.0},wall:'#f4f2ee',floor:'fichte',led:true,ledWall:'right',beams:{on:true,dist:0.5,gap:0,shelf:true,depth:0.2,ext:0.1}},
- items:[...sofaPair(D,1.5,0.9),mk('coffeetable',1.45,D-1.4,0,{w:1.0,d:0.55,h:0.45,color:'#f1efea'}),mk('picture',0.015,D-1.75,PI/2),
-  mk('radiator',0.05,0.35,PI/2),mk('dresser',0.205,1.07,PI/2,{name:'Kommode',w:0.78,d:0.41,h:1.24,color:'#f1efea'}),mk('floorlamp',0.2,1.7,PI/2,{w:0.36,d:0.36,h:1.7,color:'#f4f1ea'}),
+ items:[...sofaPair(D,1.5,0.9),mk('coffeetable',1.45,D-1.4,0,{w:1.0,d:0.55,h:0.45,color:'#f1efea'}),mk('picture',0.015,D-1.65,PI/2),
+  mk('radiator',0.05,0.33,PI/2,{w:0.5}),mk('dresser',0.205,1.0,PI/2,{name:'Kommode',w:0.78,d:0.41,h:1.24,color:'#f1efea'}),mk('floorlamp',0.14,1.5,PI/2,{w:0.2,d:0.2,h:1.7,color:'#f4f1ea'}),
   mk('shelf',W-0.195,0.32,-PI/2,{name:'Regal (Kallax)',w:0.42,d:0.39,h:1.47,color:'#f1efea'}),
   mk('tvboard',W-0.21,1.5+0.9,-PI/2,{name:'TV-Board mit TV',w:1.8,d:0.42,h:0.5,color:'#f1efea'}),
   mk('shelf',1.76,D-0.4,PI/2,{name:'Hohes Regal (Raumteiler)',w:0.8,d:0.4,h:1.8,color:'#f1efea'})],
  light:{hour:14,orient:270,lamps:false,ao:true}}}
-const LS='zimmerplaner.v4';
+const LS='zimmerplaner.v5';
 function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.room&&s.room.slopes&&s.items){if(!s.room.beams){s.room.beams={on:true,dist:0.9,gap:0.06,shelf:true,depth:0.2};s.items=s.items.filter(i=>i.type!=='loftshelf');const tv=s.items.find(i=>i.type==='tvboard'&&Math.abs(i.z-1.55)<0.01);if(tv)tv.z=1.95}
  if(s.items.some(i=>i.type==='cornersofa'))s.items=[...sofaPair(s.room.d),...s.items.filter(i=>i.type!=='cornersofa')];return s}}catch(e){}return null}
 let state=load()||defaults();
