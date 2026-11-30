@@ -179,15 +179,16 @@ function defaults(){const W=3.9,D=4.1;return{
  room:{w:W,d:D,h:2.45,slopes:{back:{on:true,knee:1.5,run:1.1},front:{on:false,knee:1.5,run:1.0},left:{on:false,knee:1.5,run:1.0},right:{on:true,knee:1.75,run:0.8}},
   skylights:[{side:'back',pos:2.2,w:1.14,h:1.18,t:0.12}],
   windows:[{wall:'back',pos:1.5,w:0.7,h:0.8,sill:0.4},{wall:'back',pos:2.85,w:1.05,h:0.8,sill:0.4}],
-  door:{wall:'front',pos:3.3,w:0.86,h:2.0},wall:'#f4f2ee',floor:'fichte',led:true,ledWall:'right'},
+  door:{wall:'front',pos:3.3,w:0.86,h:2.0},wall:'#f4f2ee',floor:'fichte',led:true,ledWall:'right',beams:{on:true,dist:0.9,gap:0.06,shelf:true,depth:0.2}},
  items:[...sofaPair(D),mk('coffeetable',1.35,2.55,PI/2,{w:1.0,d:0.55,h:0.45,color:'#f1efea'}),mk('picture',0.015,2.7,PI/2),
   mk('dresser',0.205,0.62,PI/2,{name:'Kommode',w:0.78,d:0.41,h:1.24,color:'#f1efea'}),mk('floorlamp',0.2,1.2,PI/2,{w:0.36,d:0.36,h:1.7,color:'#f4f1ea'}),
-  mk('radiator',0.75,0.05,0),mk('loftshelf',2.55,0.725,0),mk('officechair',1.4,0.45,0.3),mk('chair',2.6,0.45,-0.2,{color:'#f1efea'}),
+  mk('radiator',0.75,0.05,0),mk('officechair',1.4,0.45,0.3),mk('chair',2.6,0.45,-0.2,{color:'#f1efea'}),
   mk('plant',3.22,0.3,0,{w:0.45,d:0.45,h:0.9,color:'#8d8f8c'}),mk('shelf',W-0.195,0.32,-PI/2,{name:'Regal (Kallax)',w:0.42,d:0.39,h:1.47,color:'#f1efea'}),
-  mk('tvboard',W-0.21,1.55,-PI/2,{name:'TV-Board mit TV',w:1.8,d:0.42,h:0.5,color:'#f1efea'}),mk('shelf',2.15,D-0.4,PI/2,{name:'Hohes Regal',w:0.8,d:0.4,h:1.8,color:'#f1efea'})],
+  mk('tvboard',W-0.21,1.95,-PI/2,{name:'TV-Board mit TV',w:1.8,d:0.42,h:0.5,color:'#f1efea'}),mk('shelf',2.15,D-0.4,PI/2,{name:'Hohes Regal',w:0.8,d:0.4,h:1.8,color:'#f1efea'})],
  light:{hour:14,orient:270,lamps:false,ao:true}}}
 const LS='zimmerplaner.v2';
-function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.room&&s.room.slopes&&s.items){if(s.items.some(i=>i.type==='cornersofa'))s.items=[...sofaPair(s.room.d),...s.items.filter(i=>i.type!=='cornersofa')];return s}}catch(e){}return null}
+function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.room&&s.room.slopes&&s.items){if(!s.room.beams){s.room.beams={on:true,dist:0.9,gap:0.06,shelf:true,depth:0.2};s.items=s.items.filter(i=>i.type!=='loftshelf');const tv=s.items.find(i=>i.type==='tvboard'&&Math.abs(i.z-1.55)<0.01);if(tv)tv.z=1.95}
+ if(s.items.some(i=>i.type==='cornersofa'))s.items=[...sofaPair(s.room.d),...s.items.filter(i=>i.type!=='cornersofa')];return s}}catch(e){}return null}
 let state=load()||defaults();
 function save(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
 const undoStack=[];
@@ -396,6 +397,7 @@ function rugMat(color){if(RUGS.has(color))return RUGS.get(color);const base=new 
  t.repeat.set(1,1);const m=new THREE.MeshStandardMaterial({map:t,roughness:1});RUGS.set(color,m);return m}
 
 /* ---------------- room ---------------- */
+let POSTS=[];
 let roomGroup=null,walls=[],pendant=null,pendantLight=null,areaLights=[],hLines=null,hMarks=[],PL=[],ledLight=null;
 const SIDES=['back','front','left','right'],SIDE_DE={back:'Hinten',front:'Vorne',left:'Links',right:'Rechts'};
 const INW={back:[0,1],front:[0,-1],left:[1,0],right:[-1,0]};
@@ -475,6 +477,18 @@ function rebuildRoom(){
   const dg=surface(roomGroup,uv,sk.map(o=>[o.uc-o.w/2,o.t,o.w,o.h]),F.O,F.U,F.V,wm);
   sk.forEach(o=>opening(dg,o.uc,o.t+o.h/2,o.w,o.h,0.24,false,true))}
  surface(roomGroup,[[0,0],[D,0],[D,W],[0,W]],[],V(0,0,0),V(0,0,1),V(1,0,0),floorMat(r.floor));
+ // fixed roof supports (Stützbalken) beside the window corners, with the shelf between them
+ POSTS=[];const bm=r.beams;
+ if(bm&&bm.on){const ws=r.windows.filter(o=>o.wall==='back'),ps=0.09,gp=clamp(bm.gap??0.06,0,1),zp=clamp(bm.dist,0.1,D-0.2);
+  const xl=ws.length?Math.min(...ws.map(o=>o.pos-o.w/2)):W*0.3,xr=ws.length?Math.max(...ws.map(o=>o.pos+o.w/2)):W*0.7;
+  POSTS=[[clamp(xl-gp-ps/2,ps/2,W-ps/2),zp],[clamp(xr+gp+ps/2,ps/2,W-ps/2),zp]];const pm=frameM();
+  for(const[x,z]of POSTS)roomGroup.add(box(ps,ceilingAt(x,z+ps/2),ps,pm,x,0,z,0.004));
+  if(bm.shelf){const dp=clamp(bm.depth??0.2,0.08,0.6),z1=zp+ps/2,z0=z1-dp,x0=POSTS[0][0],x1=POSTS[1][0],hb=Math.min(ceilingAt(x0,z0),ceilingAt(x1,z0))-0.05,sw=x1-x0,zf=z1-0.07;
+   roomGroup.add(box(sw+ps,0.03,dp,pm,(x0+x1)/2,hb-0.03,(z0+z1)/2,0.004));
+   roomGroup.add(box(0.24,0.16,0.05,mat('paint','#d9c6b0'),x0+sw*0.18,hb,zf,0.004));roomGroup.add(box(0.34,0.12,0.06,mat('wood','#b8875a'),x0+sw*0.42,hb,zf,0.004));
+   for(let i=0;i<5;i++){const x=x0+sw*0.62+i*0.12;if(x>x1-0.08)break;roomGroup.add(cyl(0.035,0.028,0.06,mat('ceramic','#e8e4dc'),x,hb,zf,14));const l=new THREE.Mesh(new THREE.SphereGeometry(0.05,10,8),mat('leaf','#4f7d40'));l.scale.set(1,0.8,1);l.position.set(x,hb+0.09,zf);l.castShadow=true;roomGroup.add(l)}
+   const hx=x0+0.4,R=rng(5);roomGroup.add(cyl(0.003,0.003,0.5,mat('paint','#c9b79a'),hx,hb-0.53,zf,4));roomGroup.add(cyl(0.075,0.06,0.11,mat('ceramic','#e8e4dc'),hx,hb-0.63,zf,16));
+   for(let i=0;i<9;i++){const a=R()*PI*2,l=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),mat('leaf','#5a8a45'));l.scale.set(0.018,0.16,0.01);l.position.set(hx+Math.cos(a)*0.08,hb-0.61,zf+Math.sin(a)*0.08);l.rotation.set(Math.sin(a)*0.5,0,-Math.cos(a)*0.5);l.castShadow=true;roomGroup.add(l)}}}
  // plan view: where the ceiling is 1 m and 2 m high
  hLines=new THREE.Group();hLines.visible=curView==='top';hMarks=[];const pts=[];
  for(const p of PL)for(const hh of[1,2]){if(hh<=p.k+1e-3||hh>=H-1e-3)continue;const d0=(hh-p.k)/p.t,def=defs[p.s],inw=INW[p.s];let run=[],best=[];
@@ -555,6 +569,7 @@ function check(){issues=new Map();const its=state.items;
  for(let i=0;i<its.length;i++)for(let j=i+1;j<its.length;j++){const A=its[i],B=its[j];if(A.type==='rug'||B.type==='rug')continue;
   const ta=(A.y||0)+objs.get(A.id).top,tb=(B.y||0)+objs.get(B.id).top;if((A.y||0)>=tb-0.01||(B.y||0)>=ta-0.01)continue;
   if(sat(A,B)){for(const[X,Y]of[[A,B],[B,A]]){const e=issues.get(X.id)||{ceil:0,hit:[]};e.hit.push(Y.name);issues.set(X.id,e)}}}
+ for(const it of its){if(it.type==='rug'||(it.y||0)>1.6)continue;for(const[x,z]of POSTS)if(sat(it,{x,z,rot:0,w:0.09,d:0.09,type:'post'})){const e=issues.get(it.id)||{ceil:0,hit:[]};e.hit.push('Stützbalken');issues.set(it.id,e)}}
  for(const it of its){const o=objs.get(it.id);if(!o)continue;const bad=issues.has(it.id);o.fp.visible=bad||it.id===selected;o.fp.material.color.set(bad?'#d63b25':'#f2b705')}
  const wl=[];for(const it of its){const e=issues.get(it.id);if(!e)continue;if(e.ceil>0)wl.push(`${esc(it.name)} stößt an die Dachschräge (${cm(e.ceil)} cm zu hoch)`);}
  const seen=new Set();for(const it of its){const e=issues.get(it.id);if(!e||!e.hit.length)continue;for(const n of e.hit){const k=[it.name,n].sort().join('|');if(!seen.has(k)){seen.add(k);wl.push(`${esc(it.name)} überschneidet ${esc(n)}`)}}}
@@ -650,6 +665,9 @@ function paneRaum(){const r=R0(),opt=v=>SIDES.map(w=>`<option value="${w}" ${v==
  <div class="stat"><div><b>${fmt(state._area||0,1)} m²</b><small>Grundfläche</small></div><div><b>${fmt(state._wofl||0,1)} m²</b><small>Wohnfläche nach WoFlV</small></div></div>
  <p class="small">Unter 1 m Höhe zählt 0 %, zwischen 1 und 2 m zählt 50 %.</p>
  <h2>Dachschrägen</h2><p class="small">Kniestock: Wandhöhe, bis die Schräge beginnt. Tiefe: am Boden von der Wand bis dort, wo die Decke waagerecht wird.</p>${SIDES.map(sideBox).join('')}
+ <h2>Stützbalken &amp; Ablage</h2><label class="chk"><input type="checkbox" id="bmOn" ${r.beams?.on?'checked':''}> Stützbalken an der Fensterwand</label>
+ ${r.beams?.on?`<p class="small">Fest im Raum, symmetrisch außen neben den Fensterecken. Möbel, die dagegen stoßen, werden rot.</p><div class="grid2">${num('bmDist','Abstand zur Fensterwand',cm(r.beams.dist))}${num('bmGap','Abstand neben dem Fenster',cm(r.beams.gap??0.06))}</div>
+ <label class="chk"><input type="checkbox" id="bmShelf" ${r.beams.shelf?'checked':''}> Ablage zwischen den Balken</label>${r.beams.shelf?`<div class="grid2">${num('bmDepth','Tiefe der Ablage',cm(r.beams.depth??0.2))}</div>`:''}`:''}
  <h2>Dachfenster</h2>${r.skylights.map((s,i)=>`<div class="box"><div class="grid2"><label class="f">In Schräge<span><select data-sk="${i}">${opt(s.side)}</select></span></label>${num('sk'+i+'pos','Mitte ab Ecke',cm(s.pos))}${num('sk'+i+'w','Breite',cm(s.w))}${num('sk'+i+'h','Länge (in der Schräge)',cm(s.h))}${num('sk'+i+'t','Abstand ab Kniestock',cm(s.t))}<div style="display:flex;align-items:end"><button class="act del" data-rmsk="${i}">Entfernen</button></div></div></div>`).join('')}
  <button class="act" id="addSk">+ Dachfenster</button>
  <h2>Fenster</h2>${r.windows.map((w,i)=>`<div class="box"><div class="grid2"><label class="f">Wand<span><select data-wi="${i}">${opt(w.wall)}</select></span></label>${num('wi'+i+'pos','Mitte ab Ecke',cm(w.pos))}${num('wi'+i+'w','Breite',cm(w.w))}${num('wi'+i+'h','Höhe',cm(w.h))}${num('wi'+i+'sill','Brüstung',cm(w.sill))}<div style="display:flex;align-items:end"><button class="act del" data-rmwi="${i}">Entfernen</button></div></div></div>`).join('')}
@@ -684,6 +702,9 @@ function bindPane(){const p=$('#pane'),v=id=>{const e=document.getElementById(id
   onNum('rW',x=>{r.w=clamp(x/100,1.5,12);re()});onNum('rD',x=>{r.d=clamp(x/100,1.5,12);re()});onNum('rH',x=>{r.h=clamp(x/100,1.8,5);re()});
   for(const sd of SIDES){const o=r.slopes[sd],c=document.getElementById('sl_'+sd);c.onchange=()=>{snap();o.on=c.checked;save();re()};
    onNum('slk_'+sd,x=>{o.knee=clamp(x/100,0,r.h-0.1);re()});onNum('slr_'+sd,x=>{o.run=clamp(x/100,0.1,8);re()})}
+  if(!r.beams)r.beams={on:false,dist:0.9,gap:0.06,shelf:true,depth:0.2};const B=r.beams;
+  $('#bmOn').onchange=e=>{snap();B.on=e.target.checked;save();re()};const bs=document.getElementById('bmShelf');if(bs)bs.onchange=()=>{snap();B.shelf=bs.checked;save();re()};
+  onNum('bmDist',x=>{B.dist=x/100;re()});onNum('bmGap',x=>{B.gap=Math.max(0,x/100);re()});onNum('bmDepth',x=>{B.depth=x/100;re()});
   r.skylights.forEach((s,i)=>{for(const k of['pos','w','h','t'])onNum('sk'+i+k,x=>{s[k]=x/100;re()})});
   r.windows.forEach((w,i)=>{for(const k of['pos','w','h','sill'])onNum('wi'+i+k,x=>{w[k]=x/100;re()})});
   p.querySelectorAll('select[data-sk]').forEach(e=>e.onchange=()=>{snap();r.skylights[+e.dataset.sk].side=e.value;save();re()});
