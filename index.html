@@ -601,11 +601,24 @@ function select(id){selected=id;check();ui();needs=true}
 function rotate(a){const it=getItem(selected);if(!it)return;snap();it.rot=+(((it.rot+a)%(2*PI)+2*PI)%(2*PI)).toFixed(4);clampIn(it);place(it);check();save();inspectorVals()}
 function del(){if(!selected)return;snap();state.items=state.items.filter(i=>i.id!==selected);const o=objs.get(selected);if(o)itemsGroup.remove(o.g);objs.delete(selected);selected=null;save();check();ui()}
 function dup(){const it=getItem(selected);if(!it)return;snap();const n={...it,id:newId(),x:it.x+0.2,z:it.z+0.2};clampIn(n);state.items.push(n);buildItem(n);updateLight();select(n.id);save()}
-function addItem(type){snap();const r=R0(),it=mk(type,r.w/2,r.d/2,0);
+const MINE=[
+ {k:'sofaL',type:'sofa',name:'Sofa-Teil lang',w:1.5,d:0.9,h:0.75,color:'#8a8986',arms:'right',corner:'none'},
+ {k:'sofaE',type:'sofa',name:'Sofa-Teil Ecke',w:1.5,d:0.9,h:0.75,color:'#8a8986',arms:'left',corner:'right'},
+ {k:'table',type:'coffeetable',name:'Couchtisch',w:1.0,d:0.55,h:0.45,color:'#f1efea'},
+ {k:'tv',type:'tvboard',name:'TV-Board mit TV',w:1.8,d:0.42,h:0.5,color:'#f1efea'},
+ {k:'dresser',type:'dresser',name:'Kommode',w:0.78,d:0.41,h:1.24,color:'#f1efea'},
+ {k:'kallax',type:'shelf',name:'Regal (Kallax)',w:0.42,d:0.39,h:1.47,color:'#f1efea'},
+ {k:'tall',type:'shelf',name:'Hohes Regal',w:0.8,d:0.4,h:1.8,color:'#f1efea'},
+ {k:'lamp',type:'floorlamp',name:'Stehlampe',w:0.2,d:0.2,h:1.7,color:'#f4f1ea'},
+ {k:'pic',type:'picture',name:'Wandbild',w:1.4,d:0.03,h:0.95,color:'#1f1f1f',y:1.1},
+ {k:'office',type:'officechair',name:'Bürostuhl',w:0.62,d:0.62,h:1.1,color:'#1f1f1f'},
+ {k:'chair',type:'chair',name:'Weißer Stuhl',w:0.48,d:0.52,h:0.85,color:'#f1efea'},
+ {k:'plant',type:'plant',name:'Pflanze',w:0.45,d:0.45,h:0.9,color:'#8d8f8c'}];
+function addItem(key){snap();const r=R0(),P=MINE.find(m=>m.k===key)||{type:key},{k,type,...o}=P,it=mk(type,r.w/2,r.d/2,0,o);
  // try to find a free spot on a grid
  let best=null;for(let gz=0;gz<8&&!best;gz++)for(let gx=0;gx<8&&!best;gx++){it.x=(gx+.5)/8*r.w;it.z=(gz+.5)/8*r.d;clampIn(it);
   let top=0;const fake={...it};const tp=it.h;let ceil=Infinity;for(const[x,z]of corners(fake))ceil=Math.min(ceil,ceilingAt(x,z));
-  if(tp>ceil)continue;if(type==='rug'||!state.items.some(o=>o.type!=='rug'&&sat(o,it)))best=[it.x,it.z]}
+  if(tp>ceil)continue;if(!POSTS.some(([x,z])=>sat(it,{x,z,rot:0,w:0.09,d:0.09,type:'post'}))&&(type==='rug'||!state.items.some(o=>o.type!=='rug'&&sat(o,it))))best=[it.x,it.z]}
  if(best)[it.x,it.z]=best;else{it.x=r.w/2;it.z=r.d/2;clampIn(it)}
  state.items.push(it);buildItem(it);updateLight();select(it.id);save()}
 
@@ -652,8 +665,8 @@ function paneMoebel(){const it=getItem(selected);let h='';
   <div class="row">${SW[k].map(c=>`<button class="sw${c===it.color?' on':''}" data-col="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}<input type="color" id="iCol" value="${it.color}" aria-label="Eigene Farbe"></div>
   ${it.type==='sofa'?`<div class="grid2" style="margin-top:10px"><label class="f">Armlehnen<span><select id="iArms">${[['both','Beide'],['left','Links'],['right','Rechts'],['none','Keine']].map(([v,n])=>`<option value="${v}" ${(it.arms||'both')===v?'selected':''}>${n}</option>`).join('')}</select></span></label><label class="f">Eckteil<span><select id="iCorner">${[['none','Nein'],['left','Ecke links'],['right','Ecke rechts']].map(([v,n])=>`<option value="${v}" ${(it.corner||'none')===v?'selected':''}>${n}</option>`).join('')}</select></span></label></div>`:''}
   <div class="row"><button class="act" data-act="rl">⟲ 15°</button><button class="act" data-act="rr">⟳ 15°</button><button class="act" data-act="r90">90°</button><button class="act" data-act="dup">Duplizieren</button><button class="act del" data-act="del">Löschen</button></div>`}
- h+=`<h2>Möbel hinzufügen</h2><p class="hint">Antippen, dann im Raum an die richtige Stelle ziehen. Maße passt du oben an deine echten Möbel an.</p>
- <div class="cat">${Object.entries(CAT).map(([k,c])=>`<button data-add="${k}">${c.name}<small>${cm(c.w)} × ${cm(c.d)} × ${cm(c.h)}</small></button>`).join('')}</div>
+ h+=`<h2>Meine Möbel</h2><p class="hint">Antippen, dann im Raum an die richtige Stelle ziehen.</p>
+ <div class="cat">${MINE.map(c=>`<button data-add="${c.k}">${esc(c.name)}<small>${cm(c.w)} × ${cm(c.d)} × ${cm(c.h)}</small></button>`).join('')}</div>
  <h2>Im Raum</h2><div class="list" id="list"></div>`;return h}
 function renderList(){const l=$('#list');if(!l)return;l.innerHTML=state.items.map(i=>`<button data-sel="${i.id}" class="${i.id===selected?'on':''}"><span>${esc(i.name)}</span><span class="${issues.has(i.id)?'w':'small'}">${issues.has(i.id)?'passt nicht':cm(i.w)+' × '+cm(i.d)}</span></button>`).join('');
  l.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>select(b.dataset.sel))}
