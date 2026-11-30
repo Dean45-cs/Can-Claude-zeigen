@@ -174,19 +174,20 @@ const WALLS=[['#f4f2ee','Weiß'],['#efe7da','Warmweiß'],['#dcd6cb','Greige'],['
 const FLOORS={fichte:'Fichte hell',eiche:'Eiche hell',eicheNat:'Eiche natur',nuss:'Nussbaum',grau:'Vinyl grau',fliesen:'Fliesen',teppich:'Teppichboden'};
 let uidN=1;const newId=()=>'i'+Date.now().toString(36)+(uidN++);
 function mk(type,x,z,rot=0,o={}){const c=CAT[type];return{id:newId(),type,name:c.name,x,z,y:c.y||0,rot,w:c.w,d:c.d,h:c.h,color:c.color,...o}}
+const sofaPair=D=>[mk('sofa',0.45,D-1.8,PI/2,{name:'Sofa-Teil lang',w:1.8,d:0.9,h:0.75,color:'#8a8986',arms:'right',corner:'none'}),mk('sofa',0.9,D-0.45,PI,{name:'Sofa-Teil Ecke',w:1.8,d:0.9,h:0.75,color:'#8a8986',arms:'left',corner:'right'})];
 function defaults(){const W=3.9,D=4.1;return{
  room:{w:W,d:D,h:2.45,slopes:{back:{on:true,knee:1.5,run:1.1},front:{on:false,knee:1.5,run:1.0},left:{on:false,knee:1.5,run:1.0},right:{on:true,knee:1.75,run:0.8}},
   skylights:[{side:'back',pos:2.2,w:1.14,h:1.18,t:0.12}],
   windows:[{wall:'back',pos:1.5,w:0.7,h:0.8,sill:0.4},{wall:'back',pos:2.85,w:1.05,h:0.8,sill:0.4}],
   door:{wall:'front',pos:3.3,w:0.86,h:2.0},wall:'#f4f2ee',floor:'fichte',led:true,ledWall:'right'},
- items:[mk('cornersofa',0.95,D-1.35,PI/2),mk('coffeetable',1.35,2.55,PI/2,{w:1.0,d:0.55,h:0.45,color:'#f1efea'}),mk('picture',0.015,2.7,PI/2),
+ items:[...sofaPair(D),mk('coffeetable',1.35,2.55,PI/2,{w:1.0,d:0.55,h:0.45,color:'#f1efea'}),mk('picture',0.015,2.7,PI/2),
   mk('dresser',0.205,0.62,PI/2,{name:'Kommode',w:0.78,d:0.41,h:1.24,color:'#f1efea'}),mk('floorlamp',0.2,1.2,PI/2,{w:0.36,d:0.36,h:1.7,color:'#f4f1ea'}),
   mk('radiator',0.75,0.05,0),mk('loftshelf',2.55,0.725,0),mk('officechair',1.4,0.45,0.3),mk('chair',2.6,0.45,-0.2,{color:'#f1efea'}),
   mk('plant',3.22,0.3,0,{w:0.45,d:0.45,h:0.9,color:'#8d8f8c'}),mk('shelf',W-0.195,0.32,-PI/2,{name:'Regal (Kallax)',w:0.42,d:0.39,h:1.47,color:'#f1efea'}),
   mk('tvboard',W-0.21,1.55,-PI/2,{name:'TV-Board mit TV',w:1.8,d:0.42,h:0.5,color:'#f1efea'}),mk('shelf',2.15,D-0.4,PI/2,{name:'Hohes Regal',w:0.8,d:0.4,h:1.8,color:'#f1efea'})],
  light:{hour:14,orient:270,lamps:false,ao:true}}}
 const LS='zimmerplaner.v2';
-function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.room&&s.room.slopes&&s.items)return s}catch(e){}return null}
+function load(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.room&&s.room.slopes&&s.items){if(s.items.some(i=>i.type==='cornersofa'))s.items=[...sofaPair(s.room.d),...s.items.filter(i=>i.type!=='cornersofa')];return s}}catch(e){}return null}
 let state=load()||defaults();
 function save(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
 const undoStack=[];
@@ -286,13 +287,17 @@ const BUILD={
   g.add(box(w+0.035,0.03,d*0.16,du,0,0.47,d/2-d*0.64+d*0.08+0.01,0.014));
   const n=w>1.25?2:1,sp=(w-0.12)/n;for(let i=0;i<n;i++){const p=box(sp-0.05,0.13,0.42,wh,-w/2+0.06+(i+.5)*sp,0.49,-d/2+0.3,0.06);p.rotation.x=-0.18;g.add(p)}
   if(h>0.55)g.add(box(w,h-0.1,0.07,fr,0,0.1,-d/2+0.035,0.012))},
- sofa(g,{w,d,h,color}){const f=mat('fabric',color),m=mat('metal','#1e1e1e'),lh=0.1,aw=Math.min(0.18,w*0.15),bd=0.2;
+ sofa(g,{w,d,h,color,arms='both',corner='none'}){const f=mat('fabric',color),m=mat('metal','#1e1e1e'),lh=0.1,aw=Math.min(0.18,w*0.15),bd=0.2;
+  const aL=(arms==='both'||arms==='left')&&corner!=='left',aR=(arms==='both'||arms==='right')&&corner!=='right';
   for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])g.add(cyl(0.018,0.014,lh,m,sx*(w/2-0.06),0,sz*(d/2-0.06),12));
   g.add(box(w,0.2,d,f,0,lh,0,0.03));
-  for(const s of[-1,1])g.add(box(aw,h*0.74-lh,d,f,s*(w/2-aw/2),lh,0,0.06));
-  g.add(box(w-2*aw+0.02,h-lh,bd,f,0,lh,-d/2+bd/2,0.06));
-  const inner=w-2*aw,n=Math.max(1,Math.round(inner/0.75)),cw=inner/n;
-  for(let i=0;i<n;i++){const x=-inner/2+(i+.5)*cw;g.add(box(cw-0.012,0.15,d-bd-0.02,f,x,lh+0.2,bd/2,0.065));
+  if(aL)g.add(box(aw,h*0.74-lh,d,f,-w/2+aw/2,lh,0,0.06));if(aR)g.add(box(aw,h*0.74-lh,d,f,w/2-aw/2,lh,0,0.06));
+  const x0=-w/2+(aL?aw:corner==='left'?bd:0),x1=w/2-(aR?aw:corner==='right'?bd:0);
+  g.add(box(w-(aL?aw:0)-(aR?aw:0)+(aL||aR?0.02:0),h-lh,bd,f,((aL?aw:0)-(aR?aw:0))/2,lh,-d/2+bd/2,0.06));
+  if(corner==='left'||corner==='right'){const sx=corner==='left'?-1:1;g.add(box(bd,h-lh,d-bd+0.02,f,sx*(w/2-bd/2),lh,bd/2-0.01,0.06));
+   const L=d-bd-0.02,n=Math.max(1,Math.round(L/0.75)),c=L/n;for(let i=0;i<n;i++){const b=box(0.16,Math.max(0.15,h-lh-0.36),c-0.03,f,sx*(w/2-bd-0.07),lh+0.35,-d/2+bd+0.02+(i+.5)*c,0.07);b.rotation.z=sx*0.12;g.add(b)}}
+  const inner=x1-x0,n=Math.max(1,Math.round(inner/0.75)),cw=inner/n;
+  for(let i=0;i<n;i++){const x=x0+(i+.5)*cw;g.add(box(cw-0.012,0.15,d-bd-0.02,f,x,lh+0.2,bd/2,0.065));
    const b=box(cw-0.03,Math.max(0.15,h-lh-0.36),0.16,f,x,lh+0.35,-d/2+bd+0.07,0.07);b.rotation.x=-0.12;g.add(b)}},
  armchair(g,it){BUILD.sofa(g,it)},
  wardrobe(g,{w,d,h,color}){const b=body(color),dk=mat('paint','#3a3a3a'),m=mat('metal','#9a9a9a');
@@ -630,6 +635,7 @@ function paneMoebel(){const it=getItem(selected);let h='';
   <div class="grid" style="margin-top:8px">${num('iW','Breite',cm(it.w))}${num('iD','Tiefe',cm(it.d))}${num('iH','Höhe',cm(it.h))}</div>
   <div class="grid" style="margin-top:8px">${num('iX','Von links',cm(it.x))}${num('iZ','Von hinten',cm(it.z))}${num('iY','Über Boden',cm(it.y||0))}</div>
   <div class="row">${SW[k].map(c=>`<button class="sw${c===it.color?' on':''}" data-col="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}<input type="color" id="iCol" value="${it.color}" aria-label="Eigene Farbe"></div>
+  ${it.type==='sofa'?`<div class="grid2" style="margin-top:10px"><label class="f">Armlehnen<span><select id="iArms">${[['both','Beide'],['left','Links'],['right','Rechts'],['none','Keine']].map(([v,n])=>`<option value="${v}" ${(it.arms||'both')===v?'selected':''}>${n}</option>`).join('')}</select></span></label><label class="f">Eckteil<span><select id="iCorner">${[['none','Nein'],['left','Ecke links'],['right','Ecke rechts']].map(([v,n])=>`<option value="${v}" ${(it.corner||'none')===v?'selected':''}>${n}</option>`).join('')}</select></span></label></div>`:''}
   <div class="row"><button class="act" data-act="rl">⟲ 15°</button><button class="act" data-act="rr">⟳ 15°</button><button class="act" data-act="r90">90°</button><button class="act" data-act="dup">Duplizieren</button><button class="act del" data-act="del">Löschen</button></div>`}
  h+=`<h2>Möbel hinzufügen</h2><p class="hint">Antippen, dann im Raum an die richtige Stelle ziehen. Maße passt du oben an deine echten Möbel an.</p>
  <div class="cat">${Object.entries(CAT).map(([k,c])=>`<button data-add="${k}">${c.name}<small>${cm(c.w)} × ${cm(c.d)} × ${cm(c.h)}</small></button>`).join('')}</div>
@@ -672,6 +678,7 @@ function bindPane(){const p=$('#pane'),v=id=>{const e=document.getElementById(id
   onNum('iX',x=>{it.x=x/100;clampIn(it);place(it);check();inspectorVals()});onNum('iZ',x=>{it.z=x/100;clampIn(it);place(it);check();inspectorVals()});onNum('iY',x=>{it.y=clamp(x/100,0,2.5);place(it);check()});
   p.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{snap();it.color=b.dataset.col;save();rb();ui()});
   $('#iCol').onchange=e=>{snap();it.color=e.target.value;save();rb()};
+  for(const[id,k]of[['iArms','arms'],['iCorner','corner']]){const e=document.getElementById(id);if(e)e.onchange=()=>{snap();it[k]=e.value;save();rb()}}
   p.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>({rl:()=>rotate(PI/12),rr:()=>rotate(-PI/12),r90:()=>rotate(PI/2),dup,del}[b.dataset.act]()))}
  if(tab==='raum'){const r=R0(),re=()=>{rebuildRoom();state.items.forEach(i=>{clampIn(i);place(i)});check();ui()};
   onNum('rW',x=>{r.w=clamp(x/100,1.5,12);re()});onNum('rD',x=>{r.d=clamp(x/100,1.5,12);re()});onNum('rH',x=>{r.h=clamp(x/100,1.8,5);re()});
